@@ -13,3 +13,31 @@ make            # construye ./lenguajito
 make test       # ejecuta las pruebas del curso
 make test-hito1 # solo las del Hito 1
 ```
+
+## Hito 1 - Sesion 10
+
+**Estudiante:** Cesar Renato Rivero Balam
+**Matricula:** 24531401
+**Track:** C
+
+### Funcionalidades implementadas
+
+- Analisis lexico mediante --tokens.
+- Analisis sintactico mediante --ast.
+- Reconocimiento de declaraciones y asignaciones.
+- Precedencia de operaciones aritmeticas.
+- Diagnosticos mediante --check.
+
+### Resultados
+
+- Compilacion: make -B
+- Verificacion: make test-hito1
+- Resultado: 4/4 pruebas superadas.
+- Etiqueta: v0.1-hito1
+
+### Funcionalidades pendientes
+
+- Tabla de simbolos y ambitos.
+- Ejecucion de programas mediante --run.
+- Funcionalidades correspondientes al Hito 2.
+
