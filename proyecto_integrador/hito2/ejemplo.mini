@@ -1,0 +1,9 @@
+let contador = 0;
+while (contador < 3) {
+    if (contador == 1) {
+        print(100);
+    } else {
+        print(contador);
+    }
+    contador = contador + 1;
+}

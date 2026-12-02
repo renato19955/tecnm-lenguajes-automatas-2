@@ -1,0 +1,16 @@
+python3 tests/test_hito2.py
+PASS impresion
+PASS aritmetica
+PASS variables
+PASS asignacion
+PASS bloques
+PASS sombreado
+PASS if verdadero
+PASS if falso
+PASS while
+PASS comparaciones
+PASS E01 no declarada
+PASS E01 sin valor
+PASS E02 redeclaracion
+PASS S01 sintaxis
+RESULTADO: 14/14

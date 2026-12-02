@@ -41,3 +41,22 @@ make test-hito1 # solo las del Hito 1
 - Ejecucion de programas mediante --run.
 - Funcionalidades correspondientes al Hito 2.
 
+
+## Hito 2 - Sentencias, ambitos y diagnosticos
+
+- [Codigo y proyecto Hito 2](hito2/)
+- [Documentacion de avances](hito2/docs/avances.md)
+- [Pruebas realizadas](hito2/docs/pruebas.md)
+- [Registro de uso de IA](hito2/docs/uso_ia.md)
+- [Pruebas validas](hito2/pruebas/validos/)
+- [Pruebas invalidas](hito2/pruebas/invalidos/)
+- [Evidencia de resultados](hito2/docs/resultado_local.txt)
+
+Resultado local comprobado: 14/14.
+
+### Compilacion y ejecucion
+
+    cd hito2
+    make
+    make test-hito2
+    ./mini --run ejemplo.mini
