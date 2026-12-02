@@ -1,0 +1,156 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+#include "compilador.h"
+
+static int palabra_reservada(const char *s) {
+    return strcmp(s, "int") == 0 ||
+           strcmp(s, "if") == 0 ||
+           strcmp(s, "else") == 0 ||
+           strcmp(s, "while") == 0 ||
+           strcmp(s, "print") == 0;
+}
+
+int compilar(const char *ruta, const char *modo) {
+    FILE *archivo = fopen(ruta, "rb");
+
+    if (archivo == NULL) {
+        fprintf(stderr, "No se pudo abrir: %s\n", ruta);
+        return 1;
+    }
+
+    int linea = 1;
+    int columna = 1;
+    int c;
+
+    while ((c = fgetc(archivo)) != EOF) {
+        if (c == '\n') {
+            linea++;
+            columna = 1;
+            continue;
+        }
+
+        if (isspace((unsigned char)c)) {
+            columna++;
+            continue;
+        }
+
+        int inicio = columna;
+
+        if (isalpha((unsigned char)c) || c == '_') {
+            char texto[256];
+            int n = 0;
+
+            do {
+                if (n < 255)
+                    texto[n++] = (char)c;
+
+                columna++;
+                c = fgetc(archivo);
+            } while (c != EOF &&
+                     (isalnum((unsigned char)c) || c == '_'));
+
+            texto[n] = '\0';
+
+            if (c != EOF)
+                ungetc(c, archivo);
+
+            printf("%d:%d %s %s\n",
+                   linea, inicio,
+                   palabra_reservada(texto) ? "KW" : "ID",
+                   texto);
+            continue;
+        }
+
+        if (isdigit((unsigned char)c)) {
+            char texto[256];
+            int n = 0;
+
+            do {
+                if (n < 255)
+                    texto[n++] = (char)c;
+
+                columna++;
+                c = fgetc(archivo);
+            } while (c != EOF && isdigit((unsigned char)c));
+
+            texto[n] = '\0';
+
+            if (c != EOF)
+                ungetc(c, archivo);
+
+            printf("%d:%d NUM %s\n", linea, inicio, texto);
+            continue;
+        }
+
+        if (c == '/') {
+            int siguiente = fgetc(archivo);
+
+            if (siguiente == '/') {
+                columna += 2;
+
+                while ((c = fgetc(archivo)) != EOF && c != '\n')
+                    columna++;
+
+                if (c == '\n') {
+                    linea++;
+                    columna = 1;
+                }
+                continue;
+            }
+
+            if (siguiente != EOF)
+                ungetc(siguiente, archivo);
+        }
+
+        if (strchr("+-*/<>=!", c) != NULL) {
+            char operador[3] = {(char)c, '\0', '\0'};
+            int siguiente = fgetc(archivo);
+
+            if (siguiente == '=' &&
+                (c == '<' || c == '>' || c == '=' || c == '!')) {
+                operador[1] = '=';
+                columna += 2;
+            } else {
+                if (siguiente != EOF)
+                    ungetc(siguiente, archivo);
+
+                if (c == '!') {
+                    printf("%s:%d:%d: error S01: caracter invalido\n",
+                           ruta, linea, columna);
+                    fclose(archivo);
+                    return 1;
+                }
+
+                columna++;
+            }
+
+            printf("%d:%d OP %s\n", linea, inicio, operador);
+            continue;
+        }
+
+        if (strchr("(){};", c) != NULL) {
+            printf("%d:%d DELIM %c\n", linea, inicio, c);
+            columna++;
+            continue;
+        }
+
+        printf("%s:%d:%d: error S01: caracter invalido '%c'\n",
+               ruta, linea, columna, c);
+
+        fclose(archivo);
+        return 1;
+    }
+
+    fclose(archivo);
+
+    if (strcmp(modo, "--tokens") == 0) {
+        printf("%d:%d EOF\n", linea, columna);
+        return 0;
+    }
+
+    fprintf(stderr,
+            "Modo %s pendiente de implementar\n", modo);
+    return 1;
+}
