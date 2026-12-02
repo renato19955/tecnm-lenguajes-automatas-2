@@ -50,3 +50,34 @@ Completa una sección antes de cada clase de avance. Tres bullets y el commit.
 2. **Qué falla y por qué**:
 3. **Qué sigue**:
 4. **Commit**:
+
+## Resultados del Hito 1 - Sesion 10
+
+Estudiante: Cesar Renato Rivero Balam
+Matricula: 24531401
+Track: C
+
+### Funcionalidades implementadas
+
+- Analizador lexico (--tokens).
+- Analizador sintactico (--ast).
+- Diagnosticos de errores (--check).
+- Evaluacion de expresiones.
+- Reconocimiento de declaraciones y asignaciones.
+
+### Comprobacion
+
+Comando de compilacion: make -B
+Comando de pruebas: make test-hito1
+Resultado: 4/4 pruebas superadas.
+
+### Control de versiones
+
+Commit: 7f4664d
+Etiqueta: v0.1-hito1
+
+### Conclusion
+
+Se completo el Hito 1 correctamente, superando
+las cuatro pruebas oficiales del compilador.
+
