@@ -83,3 +83,7 @@ Resultados:
 
 Documento de entrega: docs/entrega_hito2.md
 Pruebas adicionales: tests/propias/
+
+## Hito 3 · Sesión 30
+
+TAC y plegado: `make test-hito3`. Pruebas propias: `python3 tests/propias/verificar_hito3.py`. Documentación: `docs/entrega_hito3.md`. Autoría y verificación final pendientes de revisión del estudiante.

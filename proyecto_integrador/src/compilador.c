@@ -676,6 +676,81 @@ static void semantic_program(void) {
     }
 }
 
+/* TAC: genera valores bajo demanda; las constantes se pliegan antes de emitir. */
+typedef struct { char *s; int constant; int value; } TacValue;
+static unsigned tac_temp, tac_label;
+static TacValue tac_expr(void);
+static TacValue tac_const(int v) { return (TacValue){fmt("%d", v), 1, v}; }
+static TacValue tac_bin(const char *op, TacValue a, TacValue b) {
+    TacValue r;
+    if (a.constant && b.constant) {
+        int x=a.value,y=b.value,v=0;
+        if (!strcmp(op,"+")) v=(int)((unsigned)x+(unsigned)y);
+        else if (!strcmp(op,"-")) v=(int)((unsigned)x-(unsigned)y);
+        else if (!strcmp(op,"*")) v=(int)((unsigned)x*(unsigned)y);
+        else if (!strcmp(op,"/")) { if (!y) { error_at(cur(), "E04", "division entre cero constante"); } else v=(int)((long long)x/y); }
+        else if (!strcmp(op,"<")) v=x<y;
+        else if (!strcmp(op,">")) v=x>y;
+        else if (!strcmp(op,"<=")) v=x<=y;
+        else if (!strcmp(op,">=")) v=x>=y;
+        else if (!strcmp(op,"==")) v=x==y;
+        else v=x!=y;
+        r=tac_const(v);
+    } else {
+        r=(TacValue){fmt("_t%u",tac_temp++),0,0};
+        printf("%s = %s %s %s\n",r.s,a.s,op,b.s);
+    }
+    free(a.s); free(b.s); return r;
+}
+static TacValue tac_unary(void) {
+    if (take("-")) {
+        TacValue a=tac_unary(),r;
+        if(a.constant) r=tac_const((int)(0u-(unsigned)a.value));
+        else { r=(TacValue){fmt("_t%u",tac_temp++),0,0}; printf("%s = -%s\n",r.s,a.s); }
+        free(a.s); return r;
+    }
+    if(take("(")) { TacValue a=tac_expr(); expect(")"); return a; }
+    Token *t=cur(); pos++;
+    if(t->kind==TK_NUM) return tac_const(atoi(t->text));
+    return (TacValue){fmt("%s",t->text),0,0};
+}
+static TacValue tac_mul(void) {
+    TacValue a=tac_unary();
+    while(is("*")||is("/")) { const char *op=cur()->text; pos++; TacValue b=tac_unary(); a=tac_bin(op,a,b); }
+    return a;
+}
+static TacValue tac_sum(void) {
+    TacValue a=tac_mul();
+    while(is("+")||is("-")) { const char *op=cur()->text; pos++; TacValue b=tac_mul(); a=tac_bin(op,a,b); }
+    return a;
+}
+static TacValue tac_expr(void) {
+    TacValue a=tac_sum();
+    while(is("<")||is(">")||is("<=")||is(">=")||is("==")||is("!=")) { const char *op=cur()->text; pos++; TacValue b=tac_sum(); a=tac_bin(op,a,b); }
+    return a;
+}
+static void tac_stmt(void) {
+    if(take("{")) { while(!is("}")&&cur()->kind!=TK_EOF) tac_stmt(); expect("}"); return; }
+    if(take("if")) {
+        unsigned l=++tac_label; expect("("); TacValue a=tac_expr(); expect(")");
+        printf("ifFalso %s goto L%u\n",a.s,l); free(a.s); tac_stmt();
+        if(take("else")) { unsigned e=++tac_label; printf("goto L%u\nL%u:\n",e,l); tac_stmt(); printf("L%u:\n",e); }
+        else printf("L%u:\n",l);
+        return;
+    }
+    if(take("while")) {
+        unsigned l=++tac_label,e=++tac_label; printf("L%u:\n",l);
+        expect("("); TacValue a=tac_expr(); expect(")"); printf("ifFalso %s goto L%u\n",a.s,e); free(a.s);
+        tac_stmt(); printf("goto L%u\nL%u:\n",l,e); return;
+    }
+    if(take("print")) { expect("("); TacValue a=tac_expr(); expect(")"); expect(";"); printf("print %s\n",a.s); free(a.s); return; }
+    int decl=take("int"); const char *name=cur()->text; pos++;
+    if(!decl || is("=")) { expect("="); TacValue a=tac_expr(); printf("%s = %s\n",name,a.s); free(a.s); }
+    expect(";");
+}
+static void tac_program(void) { pos=0; tac_temp=tac_label=0; while(cur()->kind!=TK_EOF) tac_stmt(); }
+
+
 int compilar(const char *ruta, const char *modo) {
     filename = ruta;
     FILE *f = fopen(ruta, "rb");
@@ -725,6 +800,9 @@ int compilar(const char *ruta, const char *modo) {
             execute_program(0);
         if (!failed)
             execute_program(1);
+    } else if (!rc && !strcmp(modo, "--tac")) {
+        semantic_program();
+        if (!failed) tac_program();
     } else if (!rc) {
         fprintf(stderr, "Modo pendiente: %s\n", modo);
         rc = 1;

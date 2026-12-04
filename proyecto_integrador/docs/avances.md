@@ -95,3 +95,10 @@ Resultados:
 
 Pendiente: mejorar el analisis de inicializacion
 en todas las rutas posibles.
+
+## Avance 3 · Sesión 25 (registro retrospectivo)
+
+1. Qué compila: `make clean && make`.
+2. Qué fallaba: modo --tac pendiente (14/15 antes del cambio).
+3. Qué sigue: verificar TAC, pruebas y etiqueta.
+4. Commit: pendiente de registrar
