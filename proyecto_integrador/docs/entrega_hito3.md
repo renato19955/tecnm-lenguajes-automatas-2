@@ -36,3 +36,11 @@ Resultado: print 10
 ./lenguajito tests/validos/04_while.lj --tac
 
 Resultado: TAC con temporales, etiquetas y saltos.
+
+## Resultados de verificacion local
+
+- Hito 1: 4/4 pruebas superadas.
+- Hito 2: 14/14 pruebas superadas.
+- Hito 3: 15/15 pruebas superadas.
+- Pruebas propias: 3/3 superadas.
+- Compilacion sin advertencias.
