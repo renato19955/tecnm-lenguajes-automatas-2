@@ -101,4 +101,4 @@ en todas las rutas posibles.
 1. Qué compila: `make clean && make`.
 2. Qué fallaba: modo --tac pendiente (14/15 antes del cambio).
 3. Qué sigue: verificar TAC, pruebas y etiqueta.
-4. Commit: pendiente de registrar
+4. Commit: 5e5089c
