@@ -84,6 +84,39 @@ Resultados:
 Documento de entrega: docs/entrega_hito2.md
 Pruebas adicionales: tests/propias/
 
+
 ## Hito 3 · Sesión 30
 
-TAC y plegado: `make test-hito3`. Pruebas propias: `python3 tests/propias/verificar_hito3.py`. Documentación: `docs/entrega_hito3.md`. Autoría y verificación final pendientes de revisión del estudiante.
+### Funcionalidades
+
+- Generación de TAC.
+- Temporales únicos.
+- Plegado de constantes.
+- Eliminación de temporales sin uso.
+- Condicionales, ciclos y ámbitos.
+- Generación adicional de ensamblador x86-64.
+
+### Verificación
+
+    make clean && make
+    make test
+    make test-hito3
+    python3 tests/propias/verificar_hito3.py
+
+### Resultados
+
+- Pruebas generales: 20/20.
+- Hito 3: 15/15.
+- Pruebas propias: 5/5.
+- Binarios ELF verificados: 9/9.
+
+### Pendientes
+
+- Ejecución automática del binario mediante --run.
+- Demostración ante el docente.
+
+### Entrega
+
+- [Documento oficial](docs/entrega_hito3.md)
+- [Avances](docs/avances.md)
+- Etiqueta: v0.3-hito3

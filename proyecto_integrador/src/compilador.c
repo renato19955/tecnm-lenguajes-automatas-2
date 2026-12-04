@@ -784,11 +784,145 @@ static void tac_dce(void) {
     } while (cambio);
 }
 
-static void tac_flush(void) {
-    tac_dce();
+
+static char asm_names[8192][256];
+static unsigned asm_count;
+static int asm_mode;
+
+static unsigned asm_slot(const char *name) {
+    for (unsigned i = 0; i < asm_count; i++)
+        if (!strcmp(asm_names[i], name))
+            return i;
+
+    if (asm_count >= 8192)
+        exit(EXIT_FAILURE);
+
+    snprintf(asm_names[asm_count], 256, "%s", name);
+    return asm_count++;
+}
+
+static void asm_load(const char *value, const char *reg) {
+    char *end;
+    long n = strtol(value, &end, 10);
+
+    if (*value && !*end)
+        printf("    movl $%ld, %s\n", n, reg);
+    else
+        printf("    movl .LV%u(%%rip), %s\n",
+               asm_slot(value), reg);
+}
+
+static void asm_generate(void) {
+    asm_count = 0;
+
+    puts(".section .rodata");
+    puts(".LFMT:");
+    puts("    .string \"%d\\n\"");
+    puts(".text");
+    puts(".globl main");
+    puts("main:");
+    puts("    pushq %rbp");
+    puts("    movq %rsp, %rbp");
 
     for (size_t i = 0; i < tac_n; i++) {
-        if (!tac_ir[i].eliminado)
+        if (tac_ir[i].eliminado) continue;
+
+        const char *line = tac_ir[i].texto;
+        char dst[256], a[256], b[256], op[16];
+        unsigned label;
+
+        if (sscanf(line, "ifFalso %255s goto L%u",
+                   a, &label) == 2) {
+            asm_load(a, "%eax");
+            puts("    testl %eax, %eax");
+            printf("    je .LJ%u\n", label);
+        }
+        else if (sscanf(line, "goto L%u", &label) == 1) {
+            printf("    jmp .LJ%u\n", label);
+        }
+        else if (sscanf(line, "L%u:", &label) == 1) {
+            printf(".LJ%u:\n", label);
+        }
+        else if (sscanf(line, "print %255s", a) == 1) {
+            asm_load(a, "%esi");
+            puts("    leaq .LFMT(%rip), %rdi");
+            puts("    xorl %eax, %eax");
+            puts("    call printf@PLT");
+        }
+        else if (sscanf(line, "%255s = %255s %15s %255s",
+                        dst, a, op, b) == 4) {
+            asm_load(a, "%eax");
+            asm_load(b, "%ecx");
+
+            if (!strcmp(op, "+"))
+                puts("    addl %ecx, %eax");
+            else if (!strcmp(op, "-"))
+                puts("    subl %ecx, %eax");
+            else if (!strcmp(op, "*"))
+                puts("    imull %ecx, %eax");
+            else if (!strcmp(op, "/")) {
+                puts("    cltd");
+                puts("    idivl %ecx");
+            }
+            else {
+                const char *cc = NULL;
+
+                if (!strcmp(op, "<")) cc = "l";
+                else if (!strcmp(op, ">")) cc = "g";
+                else if (!strcmp(op, "<=")) cc = "le";
+                else if (!strcmp(op, ">=")) cc = "ge";
+                else if (!strcmp(op, "==")) cc = "e";
+                else if (!strcmp(op, "!=")) cc = "ne";
+
+                if (!cc) exit(EXIT_FAILURE);
+
+                puts("    cmpl %ecx, %eax");
+                printf("    set%s %%al\n", cc);
+                puts("    movzbl %al, %eax");
+            }
+
+            printf("    movl %%eax, .LV%u(%%rip)\n",
+                   asm_slot(dst));
+        }
+        else if (sscanf(line, "%255s = %255s", dst, a) == 2) {
+            if (a[0] == '-' &&
+                !isdigit((unsigned char)a[1])) {
+                asm_load(a + 1, "%eax");
+                puts("    negl %eax");
+            } else {
+                asm_load(a, "%eax");
+            }
+
+            printf("    movl %%eax, .LV%u(%%rip)\n",
+                   asm_slot(dst));
+        }
+        else {
+            fprintf(stderr, "TAC no reconocido: %s", line);
+            exit(EXIT_FAILURE);
+        }
+    }
+
+    puts("    xorl %eax, %eax");
+    puts("    leave");
+    puts("    ret");
+
+    puts(".bss");
+    puts(".align 4");
+
+    for (unsigned i = 0; i < asm_count; i++) {
+        printf(".LV%u:\n", i);
+        puts("    .zero 4");
+    }
+
+    puts(".section .note.GNU-stack,\"\",@progbits");
+}
+
+static void tac_flush(void) {
+    tac_dce();
+    if (asm_mode && !failed) asm_generate();
+
+    for (size_t i = 0; i < tac_n; i++) {
+        if (!asm_mode && !tac_ir[i].eliminado)
             fputs(tac_ir[i].texto, stdout);
 
         free(tac_ir[i].texto);
@@ -913,14 +1047,14 @@ static void tac_stmt(void) {
     if(take("if")) {
         unsigned l=++tac_label; expect("("); TacValue a=tac_expr(); expect(")");
         tac_emit("ifFalso %s goto L%u\n",a.s,l); free(a.s); tac_stmt();
-        if(take("else")) { unsigned e=++tac_label; tac_emit("goto L%u\nL%u:\n",e,l); tac_stmt(); tac_emit("L%u:\n",e); }
+        if(take("else")) { unsigned e=++tac_label; tac_emit("goto L%u\n",e); tac_emit("L%u:\n",l); tac_stmt(); tac_emit("L%u:\n",e); }
         else tac_emit("L%u:\n",l);
         return;
     }
     if(take("while")) {
         unsigned l=++tac_label,e=++tac_label; tac_emit("L%u:\n",l);
         expect("("); TacValue a=tac_expr(); expect(")"); tac_emit("ifFalso %s goto L%u\n",a.s,e); free(a.s);
-        tac_stmt(); tac_emit("goto L%u\nL%u:\n",l,e); return;
+        tac_stmt(); tac_emit("goto L%u\n",l); tac_emit("L%u:\n",e); return;
     }
     if(take("print")) { expect("("); TacValue a=tac_expr(); expect(")"); expect(";"); tac_emit("print %s\n",a.s); free(a.s); return; }
     int decl=take("int"); const char *name=cur()->text; pos++;
@@ -988,6 +1122,11 @@ int compilar(const char *ruta, const char *modo) {
             execute_program(0);
         if (!failed)
             execute_program(1);
+    } else if (!rc && !strcmp(modo, "--asm")) {
+        semantic_program();
+        asm_mode = 1;
+        if (!failed) tac_program();
+        asm_mode = 0;
     } else if (!rc && !strcmp(modo, "--tac")) {
         semantic_program();
         if (!failed) tac_program();

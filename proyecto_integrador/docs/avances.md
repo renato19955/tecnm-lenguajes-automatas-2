@@ -102,3 +102,16 @@ en todas las rutas posibles.
 2. Qué fallaba: modo --tac pendiente (14/15 antes del cambio).
 3. Qué sigue: verificar TAC, pruebas y etiqueta.
 4. Commit: 5e5089c
+
+## Cierre del Hito 3 - 2026-12-04
+
+- Qué compila: compilador C11 sin advertencias.
+- Qué se corrigió: optimización TAC y etiquetas de ensamblador.
+- Qué sigue: demostración y evaluación del docente.
+- Commit de referencia del Avance 3: 5e5089c.
+- Pruebas generales: 20/20.
+- Pruebas Hito 3: 15/15.
+- Pruebas propias: 5/5.
+- Binarios ELF: 9/9.
+
+Registro retrospectivo de los avances y correcciones.
