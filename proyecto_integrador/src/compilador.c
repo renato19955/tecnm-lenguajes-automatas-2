@@ -276,6 +276,406 @@ static char *program(void) {
     return r;
 }
 
+
+typedef struct {
+    char name[256];
+    int value;
+    int initialized;
+    int depth;
+} Symbol;
+
+static Symbol symbols[4096];
+static int ns, scope, steps;
+
+static int lookup(const char *name) {
+    for (int i = ns - 1; i >= 0; i--)
+        if (!strcmp(symbols[i].name, name))
+            return i;
+    return -1;
+}
+
+static int eval_expr(int active);
+
+static int eval_primary(int active) {
+    Token *t = cur();
+
+    if (take("(")) {
+        int v = eval_expr(active);
+        expect(")");
+        return v;
+    }
+
+    if (t->kind == TK_NUM) {
+        pos++;
+        return atoi(t->text);
+    }
+
+    if (t->kind == TK_ID) {
+        pos++;
+        if (!active) return 0;
+        int i = lookup(t->text);
+
+        if (i < 0) {
+            error_at(t, "E01", "variable no declarada");
+            return 0;
+        }
+
+        if (!symbols[i].initialized) {
+            error_at(t, "E01", "variable sin inicializar");
+            return 0;
+        }
+        return symbols[i].value;
+    }
+
+    synerr("expresion invalida");
+    return 0;
+}
+
+static int eval_unary(int active) {
+    if (take("-"))
+        return -eval_unary(active);
+    return eval_primary(active);
+}
+
+static int eval_mul(int active) {
+    int a = eval_unary(active);
+
+    while (is("*") || is("/")) {
+        Token *op = cur();
+        pos++;
+        int b = eval_unary(active);
+
+        if (!active) continue;
+
+        if (op->text[0] == '*') {
+            a *= b;
+        } else if (b == 0) {
+            error_at(op, "E04", "division entre cero");
+            a = 0;
+        } else {
+            a /= b;
+        }
+    }
+
+    return a;
+}
+
+static int eval_sum(int active) {
+    int a = eval_mul(active);
+
+    while (is("+") || is("-")) {
+        int plus = take("+");
+        if (!plus) pos++;
+        int b = eval_mul(active);
+        if (active)
+            a = plus ? a + b : a - b;
+    }
+
+    return a;
+}
+
+static int eval_expr(int active) {
+    int a = eval_sum(active);
+
+    while (is("<") || is(">") || is("<=") ||
+           is(">=") || is("==") || is("!=")) {
+
+        Token *op = cur();
+        pos++;
+        int b = eval_sum(active);
+
+        if (!active) continue;
+
+        if (!strcmp(op->text, "<")) a = a < b;
+        else if (!strcmp(op->text, ">")) a = a > b;
+        else if (!strcmp(op->text, "<=")) a = a <= b;
+        else if (!strcmp(op->text, ">=")) a = a >= b;
+        else if (!strcmp(op->text, "==")) a = a == b;
+        else a = a != b;
+    }
+
+    return a;
+}
+
+static void execute_stmt(int active, int output) {
+    if (++steps > 1000000) {
+        synerr("limite de ejecucion");
+        return;
+    }
+
+    if (take("{")) {
+        int previous = ns;
+        scope++;
+
+        while (!is("}") && cur()->kind != TK_EOF) {
+            size_t old = pos;
+            execute_stmt(active, output);
+            if (pos == old) break;
+        }
+
+        expect("}");
+        ns = previous;
+        scope--;
+        return;
+    }
+
+    if (take("int")) {
+        Token *t = cur();
+        pos++;
+
+        int value = 0;
+        int initialized = take("=");
+        if (initialized)
+            value = eval_expr(active);
+
+        expect(";");
+
+        if (!active) return;
+
+        int i = lookup(t->text);
+
+        if (i >= 0 && symbols[i].depth == scope) {
+            error_at(t, "E02", "redeclaracion");
+            return;
+        }
+
+        if (ns >= 4096) {
+            synerr("tabla de simbolos llena");
+            return;
+        }
+
+        strcpy(symbols[ns].name, t->text);
+        symbols[ns].value = value;
+        symbols[ns].initialized = initialized;
+        symbols[ns].depth = scope;
+        ns++;
+        return;
+    }
+
+    if (take("print")) {
+        expect("(");
+        int v = eval_expr(active);
+        expect(")");
+        expect(";");
+
+        if (active && output && !failed)
+            printf("%d\n", v);
+
+        return;
+    }
+
+    if (take("if")) {
+        expect("(");
+        int cond = eval_expr(active);
+        expect(")");
+
+        execute_stmt(active && cond, output);
+
+        if (take("else"))
+            execute_stmt(active && !cond, output);
+
+        return;
+    }
+
+    if (take("while")) {
+        expect("(");
+
+        size_t condition = pos;
+        int cond = eval_expr(active);
+
+        expect(")");
+
+        size_t body = pos;
+
+        execute_stmt(0, output);
+        size_t end = pos;
+
+        int iterations = 0;
+
+        while (active && cond && !failed) {
+            if (++iterations > 100000) {
+                synerr("limite de iteraciones");
+                break;
+            }
+
+            pos = body;
+            execute_stmt(1, output);
+
+            if (failed) break;
+
+            pos = condition;
+            cond = eval_expr(1);
+            expect(")");
+        }
+
+        pos = end;
+        return;
+    }
+
+    if (cur()->kind == TK_ID) {
+        Token *t = cur();
+        pos++;
+        expect("=");
+
+        int v = eval_expr(active);
+        expect(";");
+
+        if (!active) return;
+
+        int i = lookup(t->text);
+
+        if (i < 0)
+            error_at(t, "E01", "variable no declarada");
+        else {
+            symbols[i].value = v;
+            symbols[i].initialized = 1;
+        }
+
+        return;
+    }
+
+    synerr("sentencia invalida");
+    if (cur()->kind != TK_EOF) pos++;
+}
+
+static void execute_program(int output) {
+    pos = 0;
+    ns = scope = steps = 0;
+
+    while (cur()->kind != TK_EOF) {
+        size_t old = pos;
+        execute_stmt(1, output);
+        if (pos == old) break;
+    }
+}
+
+
+
+/* Revision semantica independiente de la ejecucion. */
+
+static void semantic_expr(void) {
+    int depth = 0;
+
+    while (cur()->kind != TK_EOF) {
+        if (is(";") || (is(")") && depth == 0))
+            break;
+
+        if (is("(")) depth++;
+        else if (is(")")) depth--;
+
+        if (cur()->kind == TK_ID) {
+            Token *t = cur();
+
+            if (lookup(t->text) < 0)
+                error_at(t, "E01", "variable no declarada");
+        }
+
+        pos++;
+    }
+}
+
+static void semantic_stmt(void) {
+    if (take("{")) {
+        int previous = ns;
+        scope++;
+
+        while (!is("}") && cur()->kind != TK_EOF) {
+            size_t old = pos;
+            semantic_stmt();
+            if (old == pos) break;
+        }
+
+        expect("}");
+        ns = previous;
+        scope--;
+        return;
+    }
+
+    if (take("int")) {
+        Token *t = cur();
+        pos++;
+
+        int i = lookup(t->text);
+        int duplicate = i >= 0 && symbols[i].depth == scope;
+
+        if (duplicate)
+            error_at(t, "E02", "redeclaracion");
+
+        int initialized = take("=");
+
+        if (initialized)
+            semantic_expr();
+
+        expect(";");
+
+        if (!duplicate && ns < 4096) {
+            strcpy(symbols[ns].name, t->text);
+            symbols[ns].depth = scope;
+            symbols[ns].initialized = initialized;
+            symbols[ns].value = 0;
+            ns++;
+        }
+
+        return;
+    }
+
+    if (take("print")) {
+        expect("(");
+        semantic_expr();
+        expect(")");
+        expect(";");
+        return;
+    }
+
+    if (take("if")) {
+        expect("(");
+        semantic_expr();
+        expect(")");
+
+        semantic_stmt();
+
+        if (take("else"))
+            semantic_stmt();
+
+        return;
+    }
+
+    if (take("while")) {
+        expect("(");
+        semantic_expr();
+        expect(")");
+        semantic_stmt();
+        return;
+    }
+
+    if (cur()->kind == TK_ID) {
+        Token *t = cur();
+        pos++;
+
+        if (lookup(t->text) < 0)
+            error_at(t, "E01", "variable no declarada");
+
+        expect("=");
+        semantic_expr();
+        expect(";");
+        return;
+    }
+
+    if (cur()->kind != TK_EOF)
+        pos++;
+}
+
+static void semantic_program(void) {
+    pos = 0;
+    ns = scope = 0;
+
+    while (cur()->kind != TK_EOF) {
+        size_t old = pos;
+        semantic_stmt();
+        if (old == pos) break;
+    }
+}
+
 int compilar(const char *ruta, const char *modo) {
     filename = ruta;
     FILE *f = fopen(ruta, "rb");
@@ -310,12 +710,28 @@ int compilar(const char *ruta, const char *modo) {
     }
     char *ast = NULL;
     if (!failed) ast = program();
+
     int rc = failed ? 1 : 0;
-    if (!rc && !strcmp(modo, "--ast")) puts(ast);
-    else if (!rc && strcmp(modo, "--check")) {
-        fprintf(stderr, "Modo %s pendiente de implementar\n", modo);
+
+    if (!rc && !strcmp(modo, "--ast")) {
+        puts(ast);
+    } else if (!rc && !strcmp(modo, "--check")) {
+        semantic_program();
+        if (!failed)
+            execute_program(0);
+    } else if (!rc && !strcmp(modo, "--run")) {
+        semantic_program();
+        if (!failed)
+            execute_program(0);
+        if (!failed)
+            execute_program(1);
+    } else if (!rc) {
+        fprintf(stderr, "Modo pendiente: %s\n", modo);
         rc = 1;
     }
+
+    if (failed) rc = 1;
+
     free(ast); free(source); free(ts);
     source = NULL; ts = NULL;
     nt = cap = pos = 0; failed = 0; line_no = col_no = 1;

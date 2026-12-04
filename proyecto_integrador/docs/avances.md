@@ -81,3 +81,17 @@ Etiqueta: v0.1-hito1
 Se completo el Hito 1 correctamente, superando
 las cuatro pruebas oficiales del compilador.
 
+
+## Hito 2 - 04/12/2026
+
+Se integro el analisis semantico y la ejecucion
+en src/compilador.c.
+
+Resultados:
+- Hito 1: 4/4.
+- Hito 2: 14/14.
+- Cuatro pruebas propias agregadas.
+- Documento de entrega elaborado.
+
+Pendiente: mejorar el analisis de inicializacion
+en todas las rutas posibles.

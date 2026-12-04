@@ -60,3 +60,26 @@ Resultado local comprobado: 14/14.
     make
     make test-hito2
     ./mini --run ejemplo.mini
+
+## Hito 2 - Analisis semantico y ejecucion
+
+Implementacion ubicada en src/compilador.c.
+
+Funcionalidades:
+- Tabla de simbolos y ambitos.
+- Declaracion y asignacion de variables.
+- Condicionales if/else y ciclos while.
+- Diagnosticos E01, E02, E04 y S01.
+
+Verificacion:
+
+    make
+    make test-hito1 PYTHON=python3
+    make test-hito2 PYTHON=python3
+
+Resultados:
+- Hito 1: 4/4 pruebas superadas.
+- Hito 2: 14/14 pruebas superadas.
+
+Documento de entrega: docs/entrega_hito2.md
+Pruebas adicionales: tests/propias/
