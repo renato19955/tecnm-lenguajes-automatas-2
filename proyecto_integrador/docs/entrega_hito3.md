@@ -44,3 +44,13 @@ Resultado: TAC con temporales, etiquetas y saltos.
 - Hito 3: 15/15 pruebas superadas.
 - Pruebas propias: 3/3 superadas.
 - Compilacion sin advertencias.
+
+## Correcciones finales
+
+- Se corrigio el sombreado de variables en TAC.
+- Se verificaron las instrucciones if/else y while.
+- Se comprobo el plegado de constantes.
+- Los temporales de los ejemplos tienen un uso.
+- Hito 3: 15/15 pruebas superadas.
+- Pruebas propias: 3/3 superadas.
+
