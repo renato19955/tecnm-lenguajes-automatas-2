@@ -676,6 +676,129 @@ static void semantic_program(void) {
     }
 }
 
+
+/* Almacenamiento y eliminacion de codigo muerto TAC */
+#include <stdarg.h>
+#include <ctype.h>
+
+typedef struct {
+    char *texto;
+    int eliminado;
+} TacInstr;
+
+static TacInstr *tac_ir = NULL;
+static size_t tac_n = 0, tac_cap = 0;
+
+static void tac_emit(const char *formato, ...) {
+    va_list ap, copia;
+    va_start(ap, formato);
+    va_copy(copia, ap);
+    int n = vsnprintf(NULL, 0, formato, copia);
+    va_end(copia);
+
+    if (n < 0) {
+        va_end(ap);
+        exit(EXIT_FAILURE);
+    }
+
+    char *texto = malloc((size_t)n + 1);
+    if (!texto) exit(EXIT_FAILURE);
+
+    vsnprintf(texto, (size_t)n + 1, formato, ap);
+    va_end(ap);
+
+    if (tac_n == tac_cap) {
+        size_t nueva = tac_cap ? tac_cap * 2 : 64;
+        TacInstr *aux = realloc(
+            tac_ir, nueva * sizeof(*tac_ir)
+        );
+        if (!aux) exit(EXIT_FAILURE);
+        tac_ir = aux;
+        tac_cap = nueva;
+    }
+
+    tac_ir[tac_n++] = (TacInstr){texto, 0};
+}
+
+static int tac_usa(const char *texto, const char *nombre) {
+    size_t n = strlen(nombre);
+    const char *p = texto;
+
+    while ((p = strstr(p, nombre)) != NULL) {
+        int izquierda = p == texto ||
+            !(isalnum((unsigned char)p[-1]) ||
+              p[-1] == '_');
+
+        int derecha =
+            !(isalnum((unsigned char)p[n]) ||
+              p[n] == '_');
+
+        if (izquierda && derecha) return 1;
+        p += n;
+    }
+    return 0;
+}
+
+static void tac_dce(void) {
+    int cambio;
+
+    do {
+        cambio = 0;
+
+        for (size_t i = tac_n; i > 0; i--) {
+            size_t k = i - 1;
+            if (tac_ir[k].eliminado) continue;
+
+            char nombre[64];
+            unsigned numero;
+            int offset = 0;
+
+            if (sscanf(tac_ir[k].texto,
+                       "_t%u = %n",
+                       &numero, &offset) != 1 ||
+                offset == 0)
+                continue;
+
+            /* Conservar divisiones por posibles errores. */
+            if (strchr(tac_ir[k].texto + offset, '/'))
+                continue;
+
+            snprintf(nombre, sizeof(nombre),
+                     "_t%u", numero);
+
+            int usado = 0;
+
+            for (size_t j = 0; j < tac_n; j++) {
+                if (j != k && !tac_ir[j].eliminado &&
+                    tac_usa(tac_ir[j].texto, nombre)) {
+                    usado = 1;
+                    break;
+                }
+            }
+
+            if (!usado) {
+                tac_ir[k].eliminado = 1;
+                cambio = 1;
+            }
+        }
+    } while (cambio);
+}
+
+static void tac_flush(void) {
+    tac_dce();
+
+    for (size_t i = 0; i < tac_n; i++) {
+        if (!tac_ir[i].eliminado)
+            fputs(tac_ir[i].texto, stdout);
+
+        free(tac_ir[i].texto);
+    }
+
+    free(tac_ir);
+    tac_ir = NULL;
+    tac_n = tac_cap = 0;
+}
+
 /* TAC: genera valores bajo demanda; las constantes se pliegan antes de emitir. */
 typedef struct { char *s; int constant; int value; } TacValue;
 static unsigned tac_temp, tac_label;
@@ -700,9 +823,14 @@ static const char *tac_declare(const char *name) {
         error_at(cur(), "E04", "tabla TAC llena");
         return name;
     }
-    char *alias = tac_scope
-        ? fmt("%s@%u", name, ++tac_serial)
-        : fmt("%s", name);
+    char *alias;
+
+    if (!strncmp(name, "_t", 2))
+        alias = fmt("var@%s@%u", name, ++tac_serial);
+    else if (tac_scope)
+        alias = fmt("%s@%u", name, ++tac_serial);
+    else
+        alias = fmt("%s", name);
     tac_symbols[tac_count++] =
         (TacSymbol){name, alias, tac_scope};
     return alias;
@@ -718,6 +846,16 @@ static TacValue tac_expr(void);
 static TacValue tac_const(int v) { return (TacValue){fmt("%d", v), 1, v}; }
 static TacValue tac_bin(const char *op, TacValue a, TacValue b) {
     TacValue r;
+
+    /* Simplificaciones algebraicas */
+    if (!strcmp(op,"*") &&
+        ((a.constant && a.value == 0) ||
+         (b.constant && b.value == 0))) {
+        free(a.s);
+        free(b.s);
+        return tac_const(0);
+    }
+
     if (a.constant && b.constant) {
         int x=a.value,y=b.value,v=0;
         if (!strcmp(op,"+")) v=(int)((unsigned)x+(unsigned)y);
@@ -733,7 +871,7 @@ static TacValue tac_bin(const char *op, TacValue a, TacValue b) {
         r=tac_const(v);
     } else {
         r=(TacValue){fmt("_t%u",tac_temp++),0,0};
-        printf("%s = %s %s %s\n",r.s,a.s,op,b.s);
+        tac_emit("%s = %s %s %s\n",r.s,a.s,op,b.s);
     }
     free(a.s); free(b.s); return r;
 }
@@ -741,7 +879,7 @@ static TacValue tac_unary(void) {
     if (take("-")) {
         TacValue a=tac_unary(),r;
         if(a.constant) r=tac_const((int)(0u-(unsigned)a.value));
-        else { r=(TacValue){fmt("_t%u",tac_temp++),0,0}; printf("%s = -%s\n",r.s,a.s); }
+        else { r=(TacValue){fmt("_t%u",tac_temp++),0,0}; tac_emit("%s = -%s\n",r.s,a.s); }
         free(a.s); return r;
     }
     if(take("(")) { TacValue a=tac_expr(); expect(")"); return a; }
@@ -774,20 +912,20 @@ static void tac_stmt(void) {
     }
     if(take("if")) {
         unsigned l=++tac_label; expect("("); TacValue a=tac_expr(); expect(")");
-        printf("ifFalso %s goto L%u\n",a.s,l); free(a.s); tac_stmt();
-        if(take("else")) { unsigned e=++tac_label; printf("goto L%u\nL%u:\n",e,l); tac_stmt(); printf("L%u:\n",e); }
-        else printf("L%u:\n",l);
+        tac_emit("ifFalso %s goto L%u\n",a.s,l); free(a.s); tac_stmt();
+        if(take("else")) { unsigned e=++tac_label; tac_emit("goto L%u\nL%u:\n",e,l); tac_stmt(); tac_emit("L%u:\n",e); }
+        else tac_emit("L%u:\n",l);
         return;
     }
     if(take("while")) {
-        unsigned l=++tac_label,e=++tac_label; printf("L%u:\n",l);
-        expect("("); TacValue a=tac_expr(); expect(")"); printf("ifFalso %s goto L%u\n",a.s,e); free(a.s);
-        tac_stmt(); printf("goto L%u\nL%u:\n",l,e); return;
+        unsigned l=++tac_label,e=++tac_label; tac_emit("L%u:\n",l);
+        expect("("); TacValue a=tac_expr(); expect(")"); tac_emit("ifFalso %s goto L%u\n",a.s,e); free(a.s);
+        tac_stmt(); tac_emit("goto L%u\nL%u:\n",l,e); return;
     }
-    if(take("print")) { expect("("); TacValue a=tac_expr(); expect(")"); expect(";"); printf("print %s\n",a.s); free(a.s); return; }
+    if(take("print")) { expect("("); TacValue a=tac_expr(); expect(")"); expect(";"); tac_emit("print %s\n",a.s); free(a.s); return; }
     int decl=take("int"); const char *name=cur()->text; pos++;
     name = decl ? tac_declare(name) : tac_lookup(name);
-    if(!decl || is("=")) { expect("="); TacValue a=tac_expr(); printf("%s = %s\n",name,a.s); free(a.s); }
+    if(!decl || is("=")) { expect("="); TacValue a=tac_expr(); tac_emit("%s = %s\n",name,a.s); free(a.s); }
     expect(";");
 }
 static void tac_program(void) {
@@ -797,6 +935,7 @@ static void tac_program(void) {
     while(cur()->kind!=TK_EOF && !failed) tac_stmt();
     while(tac_count)
         free(tac_symbols[--tac_count].nombre);
+    tac_flush();
 }
 
 

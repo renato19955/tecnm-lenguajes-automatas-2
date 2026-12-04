@@ -24,7 +24,7 @@ IA: ChatGPT propuso la implementación y pruebas propias. El estudiante debe eje
 - Hito 1: 4/4 pruebas superadas.
 - Hito 2: 14/14 pruebas superadas.
 - Hito 3: 15/15 pruebas superadas.
-- Pruebas propias: 3/3 superadas.
+- Pruebas propias: 5/5 superadas.
 - Pruebas oficiales sin modificaciones.
 
 ## Demostracion
@@ -42,7 +42,7 @@ Resultado: TAC con temporales, etiquetas y saltos.
 - Hito 1: 4/4 pruebas superadas.
 - Hito 2: 14/14 pruebas superadas.
 - Hito 3: 15/15 pruebas superadas.
-- Pruebas propias: 3/3 superadas.
+- Pruebas propias: 5/5 superadas.
 - Compilacion sin advertencias.
 
 ## Correcciones finales
@@ -52,5 +52,24 @@ Resultado: TAC con temporales, etiquetas y saltos.
 - Se comprobo el plegado de constantes.
 - Los temporales de los ejemplos tienen un uso.
 - Hito 3: 15/15 pruebas superadas.
-- Pruebas propias: 3/3 superadas.
+- Pruebas propias: 5/5 superadas.
 
+
+## Optimizacion adicional del TAC
+
+- Almacenamiento de instrucciones TAC antes de emitirlas.
+- Eliminacion de temporales innecesarios.
+- Simplificacion algebraica de multiplicaciones por cero.
+- Conservacion de divisiones por posibles errores.
+- Correccion de conflictos entre variables y temporales.
+- Verificacion de 5/5 pruebas propias.
+- Verificacion de 15/15 pruebas oficiales del Hito 3.
+
+## Auditoria adicional de IA
+
+Se utilizo IA para proponer la optimizacion y corregir
+conflictos de nombres. Se verificaron los resultados
+mediante compilacion y pruebas locales.
+
+La eliminacion de codigo muerto se limita a temporales
+sin uso cuya eliminacion es segura.
