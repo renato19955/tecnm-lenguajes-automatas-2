@@ -28,4 +28,15 @@ int lookup(const char *name);
 void error_at(const Token *t, const char *codigo, const char *mensaje);
 void semantic_program(void);
 
+typedef struct {
+    char *texto;
+    int eliminado;
+} TacInstr;
+
+extern int failed;
+
+char *fmt(const char *format, ...);
+void tac_program(int asm_mode);
+void asm_generate(const TacInstr *tac_ir, size_t tac_n);
+
 #endif

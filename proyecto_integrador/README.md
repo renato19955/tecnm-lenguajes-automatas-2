@@ -120,3 +120,14 @@ Pruebas adicionales: tests/propias/
 - [Documento oficial](docs/entrega_hito3.md)
 - [Avances](docs/avances.md)
 - Etiqueta: v0.3-hito3
+
+### Actualización del Hito 3 - 07/12/2026
+
+El generador TAC se encuentra en src/tac.c y el backend
+de ensamblador en src/codegen.c.
+
+Se corrigió el operador unario positivo y se conservaron
+las correcciones semánticas del Hito 2.
+
+Resultados: 20/20 generales, Hito 1 4/4,
+Hito 2 14/14 y Hito 3 15/15.

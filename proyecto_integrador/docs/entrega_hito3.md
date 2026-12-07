@@ -170,3 +170,29 @@ Después de optimizar:
 x = 5
 y = 3
 print 0
+
+## Corrección del 7 de diciembre de 2026
+
+Se reorganizó el código fuente para separar las etapas del compilador:
+
+- src/tac.c: generación de TAC, temporales, plegado de constantes y eliminación de código muerto.
+- src/codegen.c: generación de ensamblador x86-64.
+- src/interno.h: declaraciones compartidas.
+- src/compilador.c: coordinación de las etapas.
+- Se corrigió el operador unario positivo en TAC.
+
+### Resultados de verificación
+
+- Pruebas generales: 20/20.
+- Hito 1: 4/4.
+- Hito 2: 14/14.
+- Hito 3: 15/15.
+- Pruebas propias anteriores: 5/5.
+
+### Auditoría C-R-E-O de la corrección
+
+- Contexto: compilador Lenguajito en C11.
+- Rol: asistencia técnica para modularización.
+- Especificación: separar TAC y backend sin romper las pruebas.
+- Output: módulos independientes y corrección del operador positivo.
+- Auditoría: se comprobó la compilación y las pruebas antes de publicar.
