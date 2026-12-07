@@ -67,3 +67,23 @@ Pruebas propias:
 - [ ] Explicar tabla de símbolos y ámbitos.
 - [ ] Mostrar ejecución y diagnósticos.
 - [ ] Mostrar las 14 pruebas oficiales superadas.
+
+## 7. Correcciones del 7 de diciembre de 2026
+
+- Separacion del analisis semantico en src/semantica.c.
+- Interfaces compartidas en src/interno.h.
+- Deteccion de variables sin inicializar en ramas y ciclos.
+- Soporte del operador unario positivo.
+- Validacion de llaves obligatorias.
+- Recuperacion basica de multiples errores sintacticos.
+- Limite de 20 diagnosticos.
+- Ocho pruebas adicionales con resultados esperados.
+
+Resultados verificados:
+
+- Hito 1: 4/4.
+- Hito 2: 14/14.
+- Pruebas nuevas: 8/8.
+
+El analisis de inicializacion utiliza un criterio conservador
+para las ramas y los ciclos.
