@@ -1,7 +1,7 @@
 
 CC = gcc
 CFLAGS = -std=c11 -Wall -Wextra -Werror -O2
-PYTHON = python
+PYTHON = python3
 
 SRC := $(wildcard src/*.c)
 HDR := $(wildcard src/*.h)

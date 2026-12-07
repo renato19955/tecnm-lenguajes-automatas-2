@@ -4,12 +4,15 @@
 #include <ctype.h>
 #include <stdarg.h>
 #include "compilador.h"
+#include "interno.h"
 
-typedef struct { char text[256]; int line, col; int kind; } Token;
-enum { TK_EOF, TK_KW, TK_ID, TK_NUM, TK_OP, TK_DELIM, TK_BAD };
+
+
 static Token *ts;
-static size_t nt, cap, pos;
+static size_t nt, cap;
+size_t pos;
 static int failed;
+static int error_count;
 static int line_no = 1, col_no = 1;
 static char *source;
 static const char *filename;
@@ -90,18 +93,21 @@ static const char *kindname(int k) {
     }
 }
 
-static Token *cur(void) { return &ts[pos < nt ? pos : nt - 1]; }
-static int is(const char *s) { return strcmp(cur()->text, s) == 0; }
-static int take(const char *s) { if (is(s)) { pos++; return 1; } return 0; }
+Token *cur(void) { return &ts[pos < nt ? pos : nt - 1]; }
+int is(const char *s) { return strcmp(cur()->text, s) == 0; }
+int take(const char *s) { if (is(s)) { pos++; return 1; } return 0; }
 
 /* Diagnosticos con linea y columna, sin anteponer la ruta. */
-static void error_at(const Token *t, const char *codigo, const char *mensaje) {
+void error_at(const Token *t, const char *codigo, const char *mensaje) {
+    failed = 1;
+    if (error_count >= 20) return;
+    error_count++;
     printf("%s:%d:%d: error %s: %s\n", filename, t->line, t->col, codigo, mensaje);
     failed = 1;
 }
 
 static void synerr(const char *msg) { error_at(cur(), "S01", msg); }
-static int expect(const char *s) {
+int expect(const char *s) {
     if (take(s)) return 1;
     synerr("token inesperado");
     return 0;
@@ -137,6 +143,7 @@ static char *primary(void) {
     return NULL;
 }
 static char *unary(void) {
+    if (take("+")) return primary();
     if (take("-")) {
         char *x = unary();
         if (!x) return NULL;
@@ -239,7 +246,7 @@ static char *statement(void) {
         char *x = expr();
         if (!x) return NULL;
         if (!expect(")")) { free(x); return NULL; }
-        char *b = statement();
+        char *b = block();
         if (!b) { free(x); return NULL; }
         char *r = fmt("(while %s %s)", x, b);
         free(x); free(b);
@@ -250,9 +257,9 @@ static char *statement(void) {
         char *x = expr();
         if (!x) return NULL;
         if (!expect(")")) { free(x); return NULL; }
-        char *a = statement();
+        char *a = block();
         if (!a) { free(x); return NULL; }
-        char *b = take("else") ? statement() : NULL;
+        char *b = take("else") ? block() : NULL;
         if (failed) { free(x); free(a); free(b); return NULL; }
         char *r = b ? fmt("(if %s %s %s)", x, a, b)
                     : fmt("(if %s %s)", x, a);
@@ -265,29 +272,53 @@ static char *statement(void) {
 }
 static char *program(void) {
     char *all = fmt("(programa");
-    while (!failed && cur()->kind != TK_EOF) {
-        char *s = statement();
-        if (!s) { free(all); return NULL; }
-        char *next = fmt("%s %s", all, s);
-        free(all); free(s); all = next;
+
+    while (cur()->kind != TK_EOF) {
+        size_t old = pos;
+        int previous_failed = failed;
+        failed = 0;
+
+        char *stmt = statement();
+
+        if (!stmt || failed) {
+            free(stmt);
+            failed = 1;
+
+            while (cur()->kind != TK_EOF &&
+                   !is(";") && !is("}")) {
+                pos++;
+            }
+
+            if (is(";") || is("}"))
+                pos++;
+
+            if (pos == old && cur()->kind != TK_EOF)
+                pos++;
+
+            continue;
+        }
+
+        failed = previous_failed;
+
+        char *next = fmt("%s %s", all, stmt);
+        free(all);
+        free(stmt);
+        all = next;
     }
+
     char *r = fmt("%s)", all);
     free(all);
     return r;
 }
 
 
-typedef struct {
-    char name[256];
-    int value;
-    int initialized;
-    int depth;
-} Symbol;
 
-static Symbol symbols[4096];
-static int ns, scope, steps;
 
-static int lookup(const char *name) {
+Symbol symbols[4096];
+int ns, scope;
+static int steps;
+
+int lookup(const char *name) {
     for (int i = ns - 1; i >= 0; i--)
         if (!strcmp(symbols[i].name, name))
             return i;
@@ -332,6 +363,7 @@ static int eval_primary(int active) {
 }
 
 static int eval_unary(int active) {
+    if (take("+")) return eval_primary(active);
     if (take("-"))
         return -eval_unary(active);
     return eval_primary(active);
@@ -553,130 +585,8 @@ static void execute_program(int output) {
 
 /* Revision semantica independiente de la ejecucion. */
 
-static void semantic_expr(void) {
-    int depth = 0;
-
-    while (cur()->kind != TK_EOF) {
-        if (is(";") || (is(")") && depth == 0))
-            break;
-
-        if (is("(")) depth++;
-        else if (is(")")) depth--;
-
-        if (cur()->kind == TK_ID) {
-            Token *t = cur();
-
-            if (lookup(t->text) < 0)
-                error_at(t, "E01", "variable no declarada");
-        }
-
-        pos++;
-    }
-}
-
-static void semantic_stmt(void) {
-    if (take("{")) {
-        int previous = ns;
-        scope++;
-
-        while (!is("}") && cur()->kind != TK_EOF) {
-            size_t old = pos;
-            semantic_stmt();
-            if (old == pos) break;
-        }
-
-        expect("}");
-        ns = previous;
-        scope--;
-        return;
-    }
-
-    if (take("int")) {
-        Token *t = cur();
-        pos++;
-
-        int i = lookup(t->text);
-        int duplicate = i >= 0 && symbols[i].depth == scope;
-
-        if (duplicate)
-            error_at(t, "E02", "redeclaracion");
-
-        int initialized = take("=");
-
-        if (initialized)
-            semantic_expr();
-
-        expect(";");
-
-        if (!duplicate && ns < 4096) {
-            strcpy(symbols[ns].name, t->text);
-            symbols[ns].depth = scope;
-            symbols[ns].initialized = initialized;
-            symbols[ns].value = 0;
-            ns++;
-        }
-
-        return;
-    }
-
-    if (take("print")) {
-        expect("(");
-        semantic_expr();
-        expect(")");
-        expect(";");
-        return;
-    }
-
-    if (take("if")) {
-        expect("(");
-        semantic_expr();
-        expect(")");
-
-        semantic_stmt();
-
-        if (take("else"))
-            semantic_stmt();
-
-        return;
-    }
-
-    if (take("while")) {
-        expect("(");
-        semantic_expr();
-        expect(")");
-        semantic_stmt();
-        return;
-    }
-
-    if (cur()->kind == TK_ID) {
-        Token *t = cur();
-        pos++;
-
-        if (lookup(t->text) < 0)
-            error_at(t, "E01", "variable no declarada");
-
-        expect("=");
-        semantic_expr();
-        expect(";");
-        return;
-    }
-
-    if (cur()->kind != TK_EOF)
-        pos++;
-}
-
-static void semantic_program(void) {
-    pos = 0;
-    ns = scope = 0;
-
-    while (cur()->kind != TK_EOF) {
-        size_t old = pos;
-        semantic_stmt();
-        if (old == pos) break;
-    }
-}
-
 int compilar(const char *ruta, const char *modo) {
+    error_count = 0;
     filename = ruta;
     FILE *f = fopen(ruta, "rb");
     if (!f) { fprintf(stderr, "No se pudo abrir: %s\n", ruta); return 1; }
