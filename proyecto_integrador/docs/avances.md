@@ -1,8 +1,8 @@
 # Avances del proyecto
 
-**Equipo:** [integrantes]  
-**Repositorio:** [URL del fork]  
-**Tag actual:** [v0.N-hitoN]
+**Equipo:** Cesar Renato Rivero Balam
+**Repositorio:** https://github.com/renato19955/tecnm-lenguajes-automatas-2
+**Tag de entrega previsto:** v1.0-hito4
 
 Completa una sección antes de cada clase de avance. Tres bullets y el commit.
 
@@ -115,3 +115,26 @@ en todas las rutas posibles.
 - Binarios ELF: 9/9.
 
 Registro retrospectivo de los avances y correcciones.
+
+
+## Avance 4 · Sesión 35 (registro retrospectivo)
+
+Fecha de registro: 2026-12-11.
+
+1. Qué compila: `make clean && make`.
+2. Qué fallaba: --run todavía utilizaba un intérprete.
+3. Qué sigue: publicación y demostración final.
+4. Commit de implementación: a6d9d39.
+
+## Cierre del Hito 4 · Sesión 40
+
+- Backend x86-64 con sintaxis AT&T.
+- Ejecución nativa mediante as y GCC.
+- Binario ELF64 comprobado.
+- Hito 1: 4/4.
+- Hito 2: 14/14.
+- Hito 3: 15/15.
+- Hito 4: 16/16.
+- Pruebas generales: 20/20.
+- Pruebas propias Hito 4: 5/5.
+- Demostración ante el docente pendiente.

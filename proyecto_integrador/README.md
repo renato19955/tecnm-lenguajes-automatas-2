@@ -112,7 +112,7 @@ Pruebas adicionales: tests/propias/
 
 ### Pendientes
 
-- Ejecución automática del binario mediante --run.
+- Ejecución automática del binario: completada en Hito 4.
 - Demostración ante el docente.
 
 ### Entrega
@@ -131,3 +131,78 @@ las correcciones semánticas del Hito 2.
 
 Resultados: 20/20 generales, Hito 1 4/4,
 Hito 2 14/14 y Hito 3 15/15.
+
+
+## Hito 4 · Sesión 40 · Entrega final
+
+**Estudiante:** Cesar Renato Rivero Balam
+**Matrícula:** 24531401
+**Track:** C
+
+### Funcionalidades finales
+
+- Análisis léxico, sintáctico y semántico.
+- Generación y optimización TAC.
+- Backend x86-64 AT&T.
+- Generación y ejecución nativa de binarios ELF.
+- Diagnósticos de errores.
+
+### Requisitos
+
+Ubuntu Linux o WSL x86-64, GCC, GNU as,
+Make y Python 3.
+
+### Compilación
+
+    make clean && make
+
+### Pruebas
+
+    make test
+    make test-hito1
+    make test-hito2
+    make test-hito3
+    make test-hito4
+    python3 pruebas_hito4/verificar.py
+
+### Resultados comprobados
+
+| Evaluación | Resultado |
+| --- | --- |
+| Hito 1 | 4/4 |
+| Hito 2 | 14/14 |
+| Hito 3 | 15/15 |
+| Hito 4 | 16/16 |
+| Generales | 20/20 |
+| Propias Hito 4 | 5/5 |
+
+### Ejecución nativa
+
+    ./lenguajito tests/validos/08_anidado.lj --run
+
+### Optimización
+
+    ./lenguajito pruebas_hito4/optimizacion.lj --tac
+
+### Comprobación ELF
+
+    file entrega_hito4/programa
+    readelf -h entrega_hito4/programa
+    ./entrega_hito4/programa
+
+### Archivos de entrega
+
+- [Documento oficial](docs/entrega_hito4.md)
+- [Avances](docs/avances.md)
+- [Código fuente](src/)
+- [Pruebas propias](pruebas_hito4/)
+- [Evidencias](entrega_hito4/evidencias.txt)
+- [Binario ELF](entrega_hito4/programa)
+- [Ensamblador generado](entrega_hito4/programa.s)
+
+### Etiquetas de entrega
+
+- v1.0-hito4
+- v1.0-final
+
+Demostración y evaluación del docente pendientes.
