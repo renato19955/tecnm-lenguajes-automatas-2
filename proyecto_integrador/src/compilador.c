@@ -635,9 +635,7 @@ int compilar(const char *ruta, const char *modo) {
     } else if (!rc && !strcmp(modo, "--run")) {
         semantic_program();
         if (!failed)
-            execute_program(0);
-        if (!failed)
-            execute_program(1);
+            rc = ejecutar_nativo();
     } else if (!rc && !strcmp(modo, "--asm")) {
         semantic_program();
         if (!failed) tac_program(1);

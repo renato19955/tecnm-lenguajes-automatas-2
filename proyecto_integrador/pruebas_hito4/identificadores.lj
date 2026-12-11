@@ -1,0 +1,4 @@
+int L1 = 5;
+int printx = 7;
+int gotoL1 = 9;
+print(L1 + printx + gotoL1);

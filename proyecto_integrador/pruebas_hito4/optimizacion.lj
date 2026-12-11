@@ -1,0 +1,4 @@
+int x = 5;
+int y = 3;
+print(2 * 3 + 4);
+print((x + y) * 0);

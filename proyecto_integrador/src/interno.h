@@ -39,4 +39,6 @@ char *fmt(const char *format, ...);
 void tac_program(int asm_mode);
 void asm_generate(const TacInstr *tac_ir, size_t tac_n);
 
+int ejecutar_nativo(void);
+
 #endif

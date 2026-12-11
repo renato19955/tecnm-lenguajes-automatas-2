@@ -50,20 +50,25 @@ void asm_generate(const TacInstr *tac_ir, size_t tac_n) {
         const char *line = tac_ir[i].texto;
         char dst[256], a[256], b[256], op[16];
         unsigned label;
+        int label_end = 0;
 
-        if (sscanf(line, "ifFalso %255s goto L%u",
+        if (strncmp(line, "ifFalso ", 8) == 0 &&
+            sscanf(line, "ifFalso %255s goto L%u",
                    a, &label) == 2) {
             asm_load(a, "%eax");
             puts("    testl %eax, %eax");
             printf("    je .LJ%u\n", label);
         }
-        else if (sscanf(line, "goto L%u", &label) == 1) {
+        else if (strncmp(line, "goto ", 5) == 0 &&
+                 sscanf(line, "goto L%u", &label) == 1) {
             printf("    jmp .LJ%u\n", label);
         }
-        else if (sscanf(line, "L%u:", &label) == 1) {
+        else if (sscanf(line, "L%u:%n", &label, &label_end) == 1
+                 && label_end > 0) {
             printf(".LJ%u:\n", label);
         }
-        else if (sscanf(line, "print %255s", a) == 1) {
+        else if (strncmp(line, "print ", 6) == 0 &&
+                 sscanf(line, "print %255s", a) == 1) {
             asm_load(a, "%esi");
             puts("    leaq .LFMT(%rip), %rdi");
             puts("    xorl %eax, %eax");
@@ -136,4 +141,3 @@ void asm_generate(const TacInstr *tac_ir, size_t tac_n) {
 
     puts(".section .note.GNU-stack,\"\",@progbits");
 }
-
